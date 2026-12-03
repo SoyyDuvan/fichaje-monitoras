@@ -43,6 +43,7 @@ select,input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--
 .sync{font-size:13px;text-align:center;color:var(--muted)}
 .t{white-space:nowrap;font-variant-numeric:tabular-nums}
 .help{text-align:center;font-size:13px;color:var(--muted);margin-top:auto}
+@media print{.brand,button,select,.help,.link,.sync{display:none!important}body{background:#fff}.app{min-height:0;padding:0}.card{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -206,6 +207,27 @@ async function pintar(){
     $('out').onclick=salir;
     $('ask').onclick=()=>{ui.gps='esperando';pintar();pedirGPS((s,p)=>{ui.gps=s;if(s==='ok'){S.gpsOk=true;lastAcc=Math.round(p.coords.accuracy);save()}pintar()})};return}
 
+  /* Mis registros: la monitora consulta su propia jornada (art. 34.9 ET) */
+  if(ui.hist&&!S.activo){
+    const h=new Date(),meses=[];for(let i=0;i<12;i++)meses.push(new Date(h.getFullYear(),h.getMonth()-i,1));
+    const sel=ui.mes||0,nombreMes=d=>d.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+    const listo=ui.histDatos&&ui.histMes===sel;let cuerpo='<p class="note">Cargando tus registros…</p>';
+    if(listo){const L=ui.histDatos.slice().sort((a,b)=>a.ini-b.ini),dias={};
+      const minR=r=>r.min!=null?r.min:(r.fin?Math.round((r.fin-r.ini)/60000):0);
+      L.forEach(r=>{const k=new Date(r.ini).toDateString();(dias[k]=dias[k]||[]).push(r)});
+      const tot=L.reduce((s,r)=>s+minR(r),0);
+      cuerpo=`<div class="card"><h3>Total del mes: ${Math.floor(tot/60)} h ${pad(tot%60)} min</h3><p class="note">${L.length} tramo${L.length===1?'':'s'}</p></div>`+
+        (Object.keys(dias).map(k=>{const rs=dias[k],md=rs.reduce((s,r)=>s+minR(r),0);
+          return `<div class="card"><b>${esc(new Date(rs[0].ini).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))}</b> · ${Math.floor(md/60)} h ${pad(md%60)} min${rs.map(r=>`<div class="note">${esc(r.tramo)} · ${hm(r.ini)}–${r.fin?hm(r.fin):'en curso'} · ${esc(r.ruta)}${r.corregido?' · corregido por la oficina':''}</div>`).join('')}</div>`}).join('')||'<p class="note">No hay registros en este mes.</p>')}
+    else if(ui.histErr)cuerpo=`<div class="msg bad">${esc(ui.histErr)}</div><button id="rehist">Reintentar</button>`;
+    A.innerHTML=cabecera()+`<h2>Mis registros</h2><label class="note">Mes<select id="mes">${meses.map((m,i)=>`<option value="${i}"${i===sel?' selected':''}>${esc(nombreMes(m))}</option>`).join('')}</select></label>`+cuerpo+
+      `<p class="note">Este es tu registro de jornada. Si ves algún error, avisa a la oficina para que lo corrija.</p><button id="imp">Imprimir o guardar en PDF</button><button class="big go" id="volver">Volver</button>`+ayuda();
+    $('out').onclick=salir;$('volver').onclick=()=>{ui.hist=false;pintar()};$('imp').onclick=()=>{try{window.print()}catch(e){}};
+    $('mes').onchange=e=>{ui.mes=Number(e.target.value);ui.histDatos=null;ui.histErr='';cargarHist()};
+    const re=$('rehist');if(re)re.onclick=()=>{ui.histErr='';cargarHist()};
+    if(!listo&&!ui.histErr&&!ui.histCargando)cargarHist();
+    return}
+
   /* 4. Fichaje terminado */
   if(ui.done){const r=ui.done;
     A.innerHTML=cabecera()+`<h2>Fichaje guardado</h2><div class="card"><b>${esc(r.tramo)} · ${esc(r.ruta)}</b><br>De <span class="t">${hm(r.ini)}</span> a <span class="t">${hm(r.fin)}</span></div>
@@ -231,12 +253,18 @@ async function pintar(){
   A.innerHTML=cabecera()+pasos(3)+`<label class="note">Ruta<select id="ru">${rutas.map(r=>`<option${r===S.ruta?' selected':''}>${esc(r)}</option>`).join('')}</select></label>
     <div class="seg">${['Ida','Regreso'].map(t=>`<button data-t="${t}" class="${t===S.tramo?'on':''}">${t}</button>`).join('')}</div>
     ${avisoHtml}<button class="big go" id="start"${rutas.length?'':' disabled'}>Ha subido el primer pasajero · Empezar</button>
-    <p class="note">Ubicación activada ✓ · Deja el navegador abierto durante el trayecto.</p><div class="sync" id="sync"></div>`+hoyHtml()+ayuda();
+    <p class="note">Ubicación activada ✓ · Deja el navegador abierto durante el trayecto.</p><div class="sync" id="sync"></div>`+hoyHtml()+`<button id="hist">Ver mis registros (día, semana, mes)</button>`+ayuda();
   aviso='';pintarSync();$('out').onclick=salir;
   const ru=$('ru');if(ru){S.ruta=ru.value;ru.onchange=()=>{S.ruta=ru.value;save()}}
   A.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tramo=b.dataset.t;save();pintar()});
   $('start').onclick=empezar;
+  $('hist').onclick=()=>{ui.hist=true;ui.mes=0;ui.histDatos=null;ui.histErr='';pintar()};
 }
+async function cargarHist(){const h=new Date(),sel=ui.mes||0,d0=new Date(h.getFullYear(),h.getMonth()-sel,1),d1=new Date(d0.getFullYear(),d0.getMonth()+1,1);
+  ui.histCargando=true;
+  try{const r=await api('misRegistros',{desde:d0.getTime(),hasta:d1.getTime()});if(r.ok){ui.histDatos=r.registros;ui.histMes=sel}else ui.histErr=r.error||'No se han podido cargar tus registros.'}
+  catch(e){ui.histErr='Sin conexión. Inténtalo de nuevo.'}
+  ui.histCargando=false;pintar()}
 function hoyHtml(){const hoy=new Date().toDateString();S.hoy=S.hoy.filter(r=>new Date(r.ini).toDateString()===hoy);
   const min=S.hoy.reduce((s,r)=>s+Math.round((r.fin-r.ini)/60000),0);
   return `<div class="card"><h3>Hoy llevas ${Math.floor(min/60)} h ${pad(min%60)} min</h3>${S.hoy.map(r=>`<div class="t note">${esc(r.tramo)} · ${hm(r.ini)}–${hm(r.fin)}</div>`).join('')||'<p class="note">Aún no has fichado hoy en este móvil.</p>'}</div>`}
