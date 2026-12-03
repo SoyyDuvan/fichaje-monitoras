@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>Fichaje de monitoras · Autocares Alegre</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#111,#f2f4f5);--muted:light-dark(#55606a,#9aa5ae);--line:light-dark(#c2cad1,#333a40);--red:#e8251a;--soft:light-dark(#eef1f3,#262b30)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.15;margin:0}
+h2{font-size:24px}h3{font-size:17px}
+main{max-width:460px;margin:0 auto;padding:16px 14px 40px}
+.app{background:var(--panel);border-radius:22px;padding:20px 18px;display:flex;flex-direction:column;gap:14px;min-height:calc(100vh - 80px)}
+.brand{font:700 14px "Inter Tight",sans-serif;color:var(--muted);text-align:center;margin-bottom:8px}
+.note{font-size:13px;color:var(--muted);margin:0}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:10px 16px;font-weight:600;background:var(--soft);color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+select,input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.big{width:100%;min-height:88px;font-size:20px;font-family:"Inter Tight",sans-serif;border-radius:18px}
+.big:disabled{opacity:.4;cursor:not-allowed}
+.go{background:var(--ink);color:var(--panel)}.stop{background:var(--red);color:#fff}
+.who{display:flex;justify-content:space-between;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:12px}
+.who small{display:block;color:var(--muted);font-size:13px}
+.link{background:none;padding:0;min-height:auto;color:var(--muted);text-decoration:underline;font-weight:500;font-size:14px}
+.pick{display:flex;flex-direction:column;gap:8px}.pick button{text-align:left}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg button.on{background:var(--ink);color:var(--panel)}
+.pin{font:700 32px "Inter Tight",sans-serif;text-align:center;letter-spacing:12px}
+.clock{font:700 clamp(46px,15vw,62px)/1 "Inter Tight",sans-serif;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}
+.live{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.card{background:var(--soft);border-radius:14px;padding:14px}
+.msg{border-radius:12px;padding:10px 12px;font-size:14px;border:1px solid var(--line)}
+.msg.bad{border-color:var(--red)}.msg b{display:block}
+.terms{max-height:300px;overflow:auto;font-size:14px;background:var(--soft);border-radius:14px;padding:12px 14px}
+.terms h4{margin:12px 0 2px;font-size:14px}.terms h4:first-child{margin-top:0}.terms p,.terms ul{margin:0 0 6px}.terms ul{padding-left:18px}
+.chk{display:flex;gap:10px;align-items:start;font-size:15px;cursor:pointer}.chk input{width:22px;height:22px;min-height:auto;flex:none;margin-top:2px}
+.steps{display:flex;gap:6px}.steps span{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps span.on{background:var(--ink)}
+.sync{font-size:13px;text-align:center;color:var(--muted)}
+.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+.help{text-align:center;font-size:13px;color:var(--muted);margin-top:auto}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">AUTOCARES ALEGRE · Fichaje de monitoras</div>
+  <div class="app" id="app"><p class="note">Cargando…</p></div>
+</main>
+
+<script>
+{
+/* =====================================================================
+   CONFIGURACIÓN: pega aquí la dirección de tu Apps Script (termina en /exec)
+   y el teléfono de la oficina.
+   ===================================================================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbx9bzTYGHX6GZuvjEh-0Fqli2jxkswWJjkEf--xVKUhJHJ2VIL2PoooBUuwxtjSh7lN/exec';
+const TEL_OFICINA = 'PON_AQUI_EL_TELEFONO';
+
+const CLAVE='fichajeMonitora_v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+
+let S={};try{S=JSON.parse(localStorage.getItem(CLAVE)||'{}')||{}}catch(e){S={}}
+S.cola=S.cola||[];S.buffer=S.buffer||[];S.hoy=S.hoy||[];
+const save=()=>{try{localStorage.setItem(CLAVE,JSON.stringify(S))}catch(e){}};
+let ui={q:'',elegida:null,error:'',cargando:false,armed:false,gps:null,cfg:null,done:null};
+let watchId=null,wake=null,hiddenAt=null,aviso='',lastAcc=null,flushing=false;
+
+const TERMS=`<h4>1. Quién trata tus datos</h4><p>Autocares Alegre S.L., la empresa para la que trabajas. Para cualquier duda, habla con la oficina.</p>
+<h4>2. Qué datos se guardan</h4><ul><li>Nombre, NIE o DNI y cargo.</li><li>Ruta, tramo (ida o regreso), fecha, hora de inicio y hora de fin.</li><li>La ubicación GPS de tu móvil <b>solo entre que pulsas «Empezar» y «Terminar»</b>. Fuera de ese tiempo la aplicación no te localiza.</li></ul>
+<h4>3. Para qué</h4><p>Para llevar el registro de tu jornada (tiempo con pasajeros a bordo, en la ida y en el regreso) y comprobar que el servicio se ha hecho según la ruta. No se usa para nada más.</p>
+<h4>4. Cuánto tiempo se guardan</h4><p>El registro de jornada se conserva 4 años, como pide la ley. Los puntos GPS se conservan el tiempo que decida la empresa.</p>
+<h4>5. Tus derechos</h4><p>Puedes pedir en la oficina ver, corregir o borrar tus datos, o limitar su uso, y reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p>
+<h4>6. Uso correcto</h4><ul><li>Ficha solo desde tu propio móvil y solo tus servicios. No compartas tu PIN.</li><li>Pulsa «Empezar» cuando suba el primer pasajero y «Terminar» cuando baje el último.</li><li>Si te equivocas, avisa a la oficina para que lo corrija.</li></ul>
+<h4>7. Recomendaciones para que funcione bien</h4><ul><li><b>Deja el navegador abierto en esta página durante todo el trayecto.</b> Si cambias de app o cierras el navegador, el GPS se pausa y faltarán partes del recorrido (las horas sí se guardan).</li><li>Si puedes, deja la pantalla encendida; la página intentará que no se apague sola.</li><li>Lleva el móvil con batería y con datos móviles activados. Si te quedas sin cobertura, los datos se envían solos cuando vuelva.</li></ul>`;
+
+/* ---------------- conexión con la Hoja de Google ---------------- */
+const configurado=()=>/^https:\/\/script\.google\.com\/.+\/exec$/.test(API_URL);
+async function api(accion,datos){
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion,id:S.id,pin:S.pin,...datos})});
+  if(!r.ok)throw new Error('red');return r.json();
+}
+async function cargarConfig(){const r=await fetch(API_URL+'?accion=config');if(!r.ok)throw new Error('red');const j=await r.json();if(!j.ok)throw new Error(j.error||'config');S.rutas=j.rutas;save();return j}
+function encolar(item){S.cola.push(item);save();flush()}
+async function flush(){
+  if(flushing||!S.cola.length||navigator.onLine===false)return pintarSync();
+  flushing=true;
+  try{
+    while(S.cola.length){
+      const it=S.cola[0];let r;
+      try{r=await api(it.accion,it)}catch(e){break}           // sin cobertura: se reintenta luego
+      if(r.ok){S.cola.shift();save();continue}
+      if(r.pin){aviso='Tu PIN ya no es válido. Llama a la oficina.';break}
+      if(r.reintentar)break;
+      S.cola.shift();save();if(r.error)aviso=r.error;          // error definitivo: se descarta y se avisa
+    }
+  }finally{flushing=false;pintarSync()}
+}
+function pintarSync(){const e=$('sync');if(!e)return;const n=S.cola.length;
+  e.textContent=n?`${n} envío${n>1?'s':''} pendiente${n>1?'s':''} (se mandará${n>1?'n':''} solo${n>1?'s':''} al haber cobertura)`:'Todo enviado a la oficina ✓'}
+setInterval(flush,20000);window.addEventListener('online',flush);
+
+/* ---------------- GPS ---------------- */
+function dist(a,b){const R=6371000,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const punto=p=>({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:Date.now()});
+function pedirGPS(cb){
+  if(!('geolocation' in navigator))return cb('na');
+  let hecho=false;const fin=(s,p)=>{if(hecho)return;hecho=true;clearTimeout(to);cb(s,p)};
+  const to=setTimeout(()=>fin('na'),15000);
+  try{navigator.geolocation.getCurrentPosition(p=>fin('ok',p),e=>fin(e.code===1?'denied':'na'),{enableHighAccuracy:true,timeout:12000,maximumAge:0})}catch(e){fin('na')}
+}
+let ultimo=null,lectura=null;
+function empezarSeguimiento(){
+  if(watchId!==null||!('geolocation' in navigator))return;
+  try{watchId=navigator.geolocation.watchPosition(p=>{
+      const q=punto(p);lastAcc=q.acc;lectura=q;
+      if(q.acc>200)return;                                     // punto muy impreciso: se ignora
+      if(!ultimo||q.t-ultimo.t>=30000||dist(ultimo,q)>=50){ultimo=q;S.buffer.push(q);save()}
+      const a=$('acc');if(a)a.textContent='±'+q.acc+' m';const n=$('np');if(n)n.textContent=(S.activo?.n||0)+S.buffer.length;
+    },e=>{const g=$('gpsErr');if(g){g.hidden=false;g.textContent=e.code===1?'Has quitado el permiso de ubicación. Vuelve a darlo en los ajustes del navegador.':'Sin señal GPS ahora mismo. Se sigue intentando.'}},
+    {enableHighAccuracy:true,maximumAge:10000,timeout:30000})}catch(e){watchId=null}
+}
+function pararSeguimiento(){if(watchId!==null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}}watchId=null}
+function vaciarBuffer(){if(S.activo&&S.buffer.length){S.activo.n=(S.activo.n||0)+S.buffer.length;encolar({accion:'puntos',fid:S.activo.fid,puntos:S.buffer.splice(0)});save()}}
+setInterval(vaciarBuffer,60000);
+async function pantallaEncendida(){try{if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){wake=null}}
+function soltarPantalla(){try{wake&&wake.release()}catch(e){}wake=null}
+document.addEventListener('visibilitychange',()=>{
+  if(!S.activo)return;
+  if(document.hidden){hiddenAt=Date.now();vaciarBuffer()}
+  else{if(hiddenAt){const m=Math.round((Date.now()-hiddenAt)/60000);if(m>=1){S.activo.huecos=(S.activo.huecos||0)+m;save();aviso=`Has estado ${m} min fuera de la página: puede que falte esa parte del recorrido. Las horas no se pierden.`}hiddenAt=null}
+    pantallaEncendida();flush();pintar()}
+});
+window.addEventListener('beforeunload',e=>{if(S.activo){vaciarBuffer();e.preventDefault();e.returnValue=''}});
+
+/* ---------------- pantallas ---------------- */
+const pasos=n=>`<div class="steps">${[1,2,3].map(i=>`<span class="${i<=n?'on':''}"></span>`).join('')}</div>`;
+const ayuda=()=>`<p class="help">¿Problemas? Llama a la oficina${/^\+?[\d\s]{6,}$/.test(TEL_OFICINA)?': <b>'+esc(TEL_OFICINA)+'</b>':'.'}</p>`;
+const cabecera=()=>`<div class="who"><div><b>${esc(S.nombre)}</b><small>${esc(S.cargo)} · ${esc(S.nie)}</small></div><button class="link" id="out">No soy yo</button></div>`;
+function salir(){if(S.activo){aviso='Tienes un servicio en marcha. Termínalo antes de cambiar de persona.';return pintar()}
+  if(S.cola.length){aviso='Aún hay datos sin enviar. Espera a tener cobertura antes de salir.';return pintar()}
+  pararSeguimiento();soltarPantalla();S={cola:[],buffer:[],hoy:[],rutas:S.rutas};save();ui={...ui,elegida:null,error:'',q:''};pintar()}
+
+async function pintar(){
+  const A=$('app');
+  if(!configurado()){A.innerHTML=`<h2>Falta configurar</h2><p>Pega la dirección del Apps Script en <b>API_URL</b>, al principio del código de esta página (ver la guía, paso 4).</p>`;return}
+
+  /* 1. ¿Quién eres? */
+  if(!S.id){
+    if(!ui.cfg){A.innerHTML='<p class="note">Cargando lista de monitoras…</p>';
+      try{ui.cfg=await cargarConfig()}catch(e){A.innerHTML=`<h2>Sin conexión</h2><p>No se ha podido cargar la lista. Comprueba que tienes datos móviles y vuelve a intentarlo.</p><button class="big go" id="re">Reintentar</button>`+ayuda();$('re').onclick=pintar;return}}
+    if(ui.elegida){const m=ui.cfg.monitoras.find(x=>x.id===ui.elegida);
+      A.innerHTML=`<h2>Hola, ${esc(m.nombre)}</h2><p>Escribe tu PIN de 4 cifras. Te lo da la oficina.</p>
+        <input id="pin" class="pin" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" aria-label="PIN">
+        ${ui.error?`<div class="msg bad">${esc(ui.error)}</div>`:''}
+        <button class="big go" id="entrar"${ui.cargando?' disabled':''}>${ui.cargando?'Comprobando…':'Entrar'}</button><button id="vol">No soy yo, volver</button>`+ayuda();
+      const pin=$('pin');pin.focus();
+      $('vol').onclick=()=>{ui.elegida=null;ui.error='';pintar()};
+      $('entrar').onclick=async()=>{const v=pin.value.trim();if(!/^\d{4}$/.test(v)){ui.error='El PIN tiene 4 números.';return pintar()}
+        ui.cargando=true;ui.error='';pintar();
+        try{S.id=m.id;S.pin=v;const r=await api('login',{});
+          if(!r.ok){S.id=S.pin=null;ui.error=r.error||'No se ha podido entrar.'}
+          else{Object.assign(S,{nombre:r.monitora.nombre,cargo:r.monitora.cargo,nie:r.monitora.nie,aceptado:r.aceptado,activo:r.activo?{...r.activo,n:0}:null});ui.elegida=null}
+        }catch(e){S.id=S.pin=null;ui.error='Sin conexión. Inténtalo de nuevo.'}
+        ui.cargando=false;save();pintar()};
+      pin.onkeydown=e=>{if(e.key==='Enter')$('entrar').click()};return}
+    const lista=ui.cfg.monitoras.filter(m=>m.nombre.toLowerCase().includes(ui.q.toLowerCase()));
+    A.innerHTML=`<h2>¿Quién eres?</h2><input id="q" placeholder="Busca tu nombre" value="${esc(ui.q)}" aria-label="Buscar nombre">
+      <div class="pick">${lista.map(m=>`<button data-m="${esc(m.id)}">${esc(m.nombre)}</button>`).join('')||'<p class="note">No aparece tu nombre. Llama a la oficina.</p>'}</div>`+ayuda();
+    const q=$('q');q.oninput=()=>{ui.q=q.value;pintar().then(()=>{const n=$('q');n.focus();n.setSelectionRange(n.value.length,n.value.length)})};
+    A.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ui.elegida=b.dataset.m;ui.error='';pintar()});return}
+
+  const avisoHtml=aviso?`<div class="msg bad">${esc(aviso)}</div>`:'';
+
+  /* 2. Condiciones */
+  if(!S.aceptado){
+    A.innerHTML=cabecera()+pasos(1)+`<h2>Condiciones de uso</h2><p class="note">Léelas antes de empezar. Solo se piden la primera vez.</p>
+      <div class="terms" tabindex="0">${TERMS}</div>
+      <label class="chk"><input type="checkbox" id="ck">He leído y acepto las condiciones de uso y el tratamiento de mis datos, incluida la ubicación GPS durante los servicios.</label>
+      ${ui.error?`<div class="msg bad">${esc(ui.error)}</div>`:''}
+      <button class="big go" id="acc" disabled>Aceptar y continuar</button>`+ayuda();
+    $('ck').onchange=e=>$('acc').disabled=!e.target.checked;$('out').onclick=salir;
+    $('acc').onclick=async()=>{$('acc').disabled=true;$('acc').textContent='Guardando…';
+      try{const r=await api('aceptar',{});if(r.ok){S.aceptado=true;ui.error='';save()}else ui.error=r.error}catch(e){ui.error='Sin conexión. Inténtalo de nuevo.'}pintar()};return}
+
+  /* 3. Permiso de ubicación */
+  if(!S.gpsOk){
+    let st='';
+    if(ui.gps==='esperando')st=`<div class="msg"><b>Esperando tu respuesta…</b>Tu móvil te pregunta si permites usar la ubicación. Pulsa <b>Permitir</b>.</div>`;
+    else if(ui.gps==='denied')st=`<div class="msg bad"><b>La ubicación está bloqueada</b>Actívala así y vuelve a pulsar el botón:<br>· <b>Android (Chrome):</b> toca el icono a la izquierda de la dirección → Permisos → Ubicación → Permitir.<br>· <b>iPhone (Safari):</b> Ajustes → Privacidad y seguridad → Localización → activada, y Safari → «Al usar la app». Luego en Safari toca «aA» → Ajustes del sitio web → Ubicación → Permitir.</div>`;
+    else if(ui.gps==='na')st=`<div class="msg bad"><b>No se ha podido obtener la ubicación</b>Enciende la ubicación del móvil (icono de GPS en el menú de arriba), sal a un sitio con cielo abierto y vuelve a intentarlo.</div>`;
+    A.innerHTML=cabecera()+pasos(2)+`<h2>Activa la ubicación</h2>
+      <p style="margin:0">Para registrar el recorrido, la página necesita el <b>GPS de tu móvil</b>. Al pulsar el botón, el móvil mostrará un aviso: elige <b>Permitir</b>.</p>
+      <div class="card" style="font-size:14px">· Solo se usa mientras tienes un servicio en marcha.<br>· No hace falta descargar ninguna app.</div>
+      ${st}<button class="big go" id="ask"${ui.gps==='esperando'?' disabled':''}>Permitir acceso a la ubicación</button>`+ayuda();
+    $('out').onclick=salir;
+    $('ask').onclick=()=>{ui.gps='esperando';pintar();pedirGPS((s,p)=>{ui.gps=s;if(s==='ok'){S.gpsOk=true;lastAcc=Math.round(p.coords.accuracy);save()}pintar()})};return}
+
+  /* 4. Fichaje terminado */
+  if(ui.done){const r=ui.done;
+    A.innerHTML=cabecera()+`<h2>Fichaje guardado</h2><div class="card"><b>${esc(r.tramo)} · ${esc(r.ruta)}</b><br>De <span class="t">${hm(r.ini)}</span> a <span class="t">${hm(r.fin)}</span></div>
+      <div class="sync" id="sync"></div><p class="note">Cuando ponga «Todo enviado» ya puedes cerrar el navegador.</p>
+      <button class="big go" id="ok">Volver al inicio</button>`+hoyHtml()+ayuda();
+    $('ok').onclick=()=>{ui.done=null;pintar()};$('out').onclick=salir;pintarSync();return}
+
+  /* 5. Servicio en marcha */
+  if(S.activo){const a=S.activo;empezarSeguimiento();pantallaEncendida();
+    A.innerHTML=cabecera()+`<div class="card"><b>${esc(a.tramo)}</b> · ${esc(a.ruta)}<br><span class="note">Empezaste a las ${hm(a.ini)}</span></div>
+      <div class="clock" id="clk">0:00:00</div>
+      <div class="live"><span class="dot"></span>GPS activo · <span id="np">${(a.n||0)+S.buffer.length}</span> puntos · <span id="acc">${lastAcc?'±'+lastAcc+' m':'buscando señal…'}</span></div>
+      <div class="msg"><b>No cierres esta página</b>Déjala abierta hasta que baje el último pasajero.</div>
+      ${avisoHtml}<div class="msg bad" id="gpsErr" hidden></div>
+      <button class="big stop" id="end">${ui.armed?'Toca otra vez para confirmar':'Ha bajado el último pasajero · Terminar'}</button>
+      <div class="sync" id="sync"></div>`+ayuda();
+    tick();pintarSync();$('out').onclick=salir;
+    $('end').onclick=()=>{if(!ui.armed){ui.armed=true;pintar();setTimeout(()=>{if(ui.armed){ui.armed=false;pintar()}},4000);return}
+      ui.armed=false;terminar()};return}
+
+  /* 6. Elegir ruta y empezar */
+  const rutas=S.rutas||[];if(!S.tramo)S.tramo='Ida';
+  A.innerHTML=cabecera()+pasos(3)+`<label class="note">Ruta<select id="ru">${rutas.map(r=>`<option${r===S.ruta?' selected':''}>${esc(r)}</option>`).join('')}</select></label>
+    <div class="seg">${['Ida','Regreso'].map(t=>`<button data-t="${t}" class="${t===S.tramo?'on':''}">${t}</button>`).join('')}</div>
+    ${avisoHtml}<button class="big go" id="start"${rutas.length?'':' disabled'}>Ha subido el primer pasajero · Empezar</button>
+    <p class="note">Ubicación activada ✓ · Deja el navegador abierto durante el trayecto.</p><div class="sync" id="sync"></div>`+hoyHtml()+ayuda();
+  aviso='';pintarSync();$('out').onclick=salir;
+  const ru=$('ru');if(ru){S.ruta=ru.value;ru.onchange=()=>{S.ruta=ru.value;save()}}
+  A.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tramo=b.dataset.t;save();pintar()});
+  $('start').onclick=empezar;
+}
+function hoyHtml(){const hoy=new Date().toDateString();S.hoy=S.hoy.filter(r=>new Date(r.ini).toDateString()===hoy);
+  const min=S.hoy.reduce((s,r)=>s+Math.round((r.fin-r.ini)/60000),0);
+  return `<div class="card"><h3>Hoy llevas ${Math.floor(min/60)} h ${pad(min%60)} min</h3>${S.hoy.map(r=>`<div class="t note">${esc(r.tramo)} · ${hm(r.ini)}–${hm(r.fin)}</div>`).join('')||'<p class="note">Aún no has fichado hoy en este móvil.</p>'}</div>`}
+
+function empezar(){
+  const ini=Date.now(),fid=S.id+'-'+ini;
+  S.activo={fid,ruta:S.ruta,tramo:S.tramo,ini,n:0,huecos:0};S.buffer=[];ultimo=null;aviso='';save();
+  encolar({accion:'inicio',fid,ruta:S.activo.ruta,tramo:S.activo.tramo,t:ini,punto:null});pintar();
+  pedirGPS((s,p)=>{if(s==='ok'&&S.activo&&S.activo.fid===fid){const q={...punto(p),t:ini};ultimo=q;lectura=q;S.buffer.unshift(q);save();vaciarBuffer();pintar()}});
+}
+function terminar(){
+  const a=S.activo,fin=Date.now();
+  const pf=lectura&&fin-lectura.t<120000&&lectura.acc<=200?{...lectura,t:fin}:null;
+  pararSeguimiento();vaciarBuffer();
+  S.hoy.push({tramo:a.tramo,ini:a.ini,fin});S.activo=null;save();soltarPantalla();
+  ui.done={tramo:a.tramo,ruta:a.ruta,ini:a.ini,fin};aviso='';pintar();
+  encolar({accion:'fin',fid:a.fid,t:fin,punto:pf,huecos:a.huecos||0});lectura=null;
+}
+function tick(){const c=$('clk');if(!c||!S.activo)return;const s=Math.floor((Date.now()-S.activo.ini)/1000);c.textContent=Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)}
+setInterval(tick,1000);
+
+/* Al abrir: si ya había alguien, comprobar con la oficina si tiene un servicio abierto */
+(async()=>{await pintar();if(S.id&&configurado()){try{const r=await api('login',{});
+  if(r.ok){S.aceptado=r.aceptado;if(r.activo&&!S.activo&&!S.cola.some(i=>i.accion==='fin'&&i.fid===r.activo.fid))S.activo={...r.activo,n:0,huecos:0};save();pintar()}
+  else if(r.pin){aviso=r.error;pintar()}}catch(e){}flush()}})();
+}
+</script>
+</body>
+</html>
