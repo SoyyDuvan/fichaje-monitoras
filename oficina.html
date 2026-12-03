@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Oficina · Fichaje de monitoras</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light;--bg:#d5dbe0;--panel:#fff;--ink:#111;--muted:#55606a;--line:#c2cad1;--red:#e8251a;--soft:#eef1f3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.15;margin:0}
+h1{font-size:clamp(22px,3vw,30px)}h2{font-size:20px}h3{font-size:16px}
+.wrap{max-width:1300px;margin:0 auto;padding:18px max(3vw,12px) 40px}
+.note{font-size:13px;color:var(--muted);margin:0}
+button,select,input{font:inherit;font-size:15px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:42px;padding:8px 16px;font-weight:600;background:var(--soft)}
+button.go{background:var(--ink);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select{min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.login{max-width:380px;margin:10vh auto;display:flex;flex-direction:column;gap:12px}
+.login label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.msg{border-radius:10px;padding:8px 12px;font-size:14px;border:1px solid var(--red)}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.tabs{display:flex;gap:6px}.tabs button.on{background:var(--ink);color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.bar label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);flex:1 1 150px}
+.bar button{flex:none}
+.totals{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.tot{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tot b{display:block;font:700 26px/1.1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody.rows tr{cursor:pointer}tbody.rows tr:hover,tbody.rows tr.sel{background:var(--soft)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:600;background:var(--soft);white-space:nowrap}
+.tag.run{background:var(--red);color:#fff}.tag.warn{background:#ffe3c2}
+#map{height:340px;border-radius:12px;background:var(--soft)}
+.pts{max-height:220px;overflow:auto;margin-top:10px}
+a{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===== LOGIN ===== -->
+<form class="box login" id="vLogin">
+  <h1>Oficina</h1>
+  <p class="note">Fichaje de monitoras · Autocares Alegre. Acceso solo para la oficina.</p>
+  <label>Correo<input id="email" type="email" autocomplete="username" required></label>
+  <label>Contraseña<input id="clave" type="password" autocomplete="current-password" required></label>
+  <div class="msg" id="lErr" hidden></div>
+  <button class="go" id="lBtn" type="submit">Entrar</button>
+</form>
+
+<!-- ===== PANEL ===== -->
+<section id="vPanel" hidden>
+  <header>
+    <div><h1>Fichajes de monitoras</h1><p class="note" id="who"></p></div>
+    <div class="tabs"><button id="tF" class="on">Fichajes</button><button id="tM">Monitoras</button><button id="salir">Cerrar sesión</button></div>
+  </header>
+
+  <div id="pF">
+    <div class="bar">
+      <label>Desde<input type="date" id="fDesde"></label>
+      <label>Hasta<input type="date" id="fHasta"></label>
+      <label>Monitora<select id="fMon"></select></label>
+      <label>Estado<select id="fEst"><option value="">Todos</option><option>EN CURSO</option><option>TERMINADO</option></select></label>
+      <button class="go" id="act">Actualizar</button>
+      <button id="csv">Descargar Excel (CSV)</button>
+    </div>
+    <p class="note" id="estado" style="margin-bottom:10px"></p>
+    <div class="totals" id="tots"></div>
+    <div class="grid">
+      <div class="box scroll">
+        <table><thead><tr><th>Fecha</th><th>Nombre</th><th>NIE / DNI</th><th>Cargo</th><th>Ruta</th><th>Tramo</th><th class="num">Empezó</th><th class="num">Terminó</th><th class="num">Tiempo</th><th class="num">GPS</th><th>Estado / avisos</th></tr></thead>
+        <tbody class="rows" id="rows"></tbody></table>
+        <p class="note" id="vacio" hidden style="padding:10px 0">No hay fichajes con estos filtros.</p>
+      </div>
+      <div class="box">
+        <h3 id="dT">Recorrido</h3>
+        <p class="note" id="dS" style="margin:4px 0 10px">Pulsa un fichaje de la tabla para ver su recorrido.</p>
+        <div id="map"></div>
+        <p class="note" id="gm" style="margin-top:8px"></p>
+        <div class="pts" id="pts"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pM" hidden>
+    <div class="box scroll">
+      <table><thead><tr><th>ID</th><th>Nombre</th><th>NIE / DNI</th><th>Cargo</th><th>Activa</th><th>Condiciones aceptadas</th><th>Móvil vinculado</th></tr></thead><tbody id="mRows"></tbody></table>
+      <p class="note" style="margin-top:12px">Para añadir monitoras, cambiar un PIN o <b>desvincular un móvil</b> (cuando una monitora cambia de teléfono), hazlo en la Hoja de Google, pestaña «Monitoras»: para desvincular, borra sus celdas «Móvil vinculado» y «Vinculado el». Este panel es solo de consulta.</p>
+    </div>
+  </div>
+</section>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const API_URL='https://script.google.com/macros/s/AKfycbx9bzTYGHX6GZuvjEh-0Fqli2jxkswWJjkEf--xVKUhJHJ2VIL2PoooBUuwxtjSh7lN/exec';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dma=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dur=m=>m==null?'—':Math.floor(m/60)+' h '+pad(m%60)+' min';
+const local=s=>{const [y,mo,d]=s.split('-').map(Number);return new Date(y,mo-1,d)};
+
+let token=null,nombre='';try{token=sessionStorage.getItem('ofiToken');nombre=sessionStorage.getItem('ofiNombre')||''}catch(e){}
+let datos={fichajes:[],monitoras:[]},sel=null,mapa=null,capa=null,timer=null;
+
+async function api(accion,extra){
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion,token,...extra})});
+  if(!r.ok)throw new Error('red');const j=await r.json();
+  if(j.sesion){salir('La sesión ha caducado. Vuelve a entrar.');throw new Error('sesion')}
+  return j;
+}
+
+/* ---- login ---- */
+$('vLogin').onsubmit=async e=>{e.preventDefault();const b=$('lBtn');b.disabled=true;b.textContent='Comprobando…';$('lErr').hidden=true;
+  try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion:'oficinaLogin',email:$('email').value,clave:$('clave').value})}).then(r=>r.json());
+    if(r.ok){token=r.token;nombre=r.nombre;try{sessionStorage.setItem('ofiToken',token);sessionStorage.setItem('ofiNombre',nombre)}catch(e){}$('clave').value='';entrar()}
+    else{$('lErr').textContent=r.error||'No se ha podido entrar.';$('lErr').hidden=false}
+  }catch(err){$('lErr').textContent='Sin conexión. Inténtalo de nuevo.';$('lErr').hidden=false}
+  b.disabled=false;b.textContent='Entrar'};
+
+function salir(msg){token=null;try{sessionStorage.clear()}catch(e){}clearInterval(timer);$('vPanel').hidden=true;$('vLogin').hidden=false;
+  if(msg){$('lErr').textContent=msg;$('lErr').hidden=false}}
+$('salir').onclick=()=>salir();
+
+function entrar(){$('vLogin').hidden=true;$('vPanel').hidden=false;$('who').textContent='Sesión de '+nombre+' · solo consulta';
+  if(!$('fDesde').value){const h=new Date();$('fDesde').value=iso(h);$('fHasta').value=iso(h)}
+  cargar();clearInterval(timer);timer=setInterval(cargar,60000)}
+
+/* ---- pestañas ---- */
+$('tF').onclick=()=>{$('pF').hidden=false;$('pM').hidden=true;$('tF').classList.add('on');$('tM').classList.remove('on');setTimeout(()=>mapa&&mapa.invalidateSize(),50)};
+$('tM').onclick=()=>{$('pF').hidden=true;$('pM').hidden=false;$('tM').classList.add('on');$('tF').classList.remove('on')};
+
+/* ---- datos ---- */
+async function cargar(){
+  const desde=local($('fDesde').value).getTime(),hasta=local($('fHasta').value).getTime()+86400000;
+  $('estado').textContent='Cargando…';
+  try{const r=await api('oficinaDatos',{desde,hasta});if(!r.ok){$('estado').textContent=r.error;return}
+    datos=r;const v=$('fMon').value;
+    $('fMon').innerHTML='<option value="">Todas</option>'+r.monitoras.map(m=>`<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('');$('fMon').value=v;
+    $('estado').textContent='Actualizado a las '+hm(Date.now())+' · se actualiza solo cada minuto';pintar()}
+  catch(e){if(e.message!=='sesion')$('estado').textContent='Sin conexión con la Hoja. Reintentando…'}
+}
+['fMon','fEst'].forEach(id=>$(id).onchange=pintar);['fDesde','fHasta'].forEach(id=>$(id).onchange=cargar);$('act').onclick=cargar;
+
+function filtrados(){const m=$('fMon').value,e=$('fEst').value;return datos.fichajes.filter(f=>(!m||f.mon===m)&&(!e||f.estado===e)).sort((a,b)=>b.ini-a.ini)}
+const minutos=f=>f.min!=null?f.min:Math.round(((f.fin||Date.now())-f.ini)/60000);
+
+function pintar(){
+  const L=filtrados();
+  const porMon={};L.forEach(f=>{(porMon[f.mon]=porMon[f.mon]||{n:f.nombre,min:0,t:0,run:0});porMon[f.mon].min+=minutos(f);porMon[f.mon].t++;if(f.estado==='EN CURSO')porMon[f.mon].run++});
+  $('tots').innerHTML=Object.values(porMon).map(p=>`<div class="tot"><span class="note">${esc(p.n)}</span><b>${dur(p.min)}</b><span class="note">${p.t} tramo${p.t===1?'':'s'}${p.run?' · <span class="tag run">en curso</span>':''}</span></div>`).join('')||'';
+  $('rows').innerHTML=L.map(f=>`<tr data-id="${esc(f.fid)}" class="${f.fid===sel?'sel':''}"><td class="num">${dma(f.ini)}</td><td>${esc(f.nombre)}</td><td>${esc(f.nie)}</td><td>${esc(f.cargo)}</td><td>${esc(f.ruta)}</td><td>${esc(f.tramo)}</td>
+    <td class="num">${hm(f.ini)}</td><td class="num">${f.fin?hm(f.fin):'—'}</td><td class="num">${dur(minutos(f))}</td><td class="num">${f.puntos}</td>
+    <td>${f.estado==='EN CURSO'?'<span class="tag run">en curso</span>':'<span class="tag">terminado</span>'}${f.avisos?` <span class="tag warn">${esc(f.avisos)}</span>`:''}</td></tr>`).join('');
+  $('vacio').hidden=L.length>0;
+  $('rows').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{sel=tr.dataset.id;pintar();detalle()});
+  $('mRows').innerHTML=datos.monitoras.map(m=>`<tr><td>${esc(m.id)}</td><td>${esc(m.nombre)}</td><td>${esc(m.nie)}</td><td>${esc(m.cargo)}</td><td>${m.activa?'Sí':'No'}</td><td>${esc(m.aceptado)||'<span class="note">pendiente</span>'}</td><td>${m.vinculado?'Sí, desde '+esc(m.vinculado):'<span class="note">aún no</span>'}</td></tr>`).join('');
+}
+
+/* ---- recorrido ---- */
+async function detalle(){
+  const f=datos.fichajes.find(x=>x.fid===sel);if(!f)return;
+  $('dT').textContent=f.nombre+' · '+f.tramo;$('dS').textContent=f.ruta+' · '+dma(f.ini)+' de '+hm(f.ini)+' a '+(f.fin?hm(f.fin):'en curso')+' · '+dur(minutos(f));
+  $('pts').innerHTML='<p class="note">Cargando puntos GPS…</p>';$('gm').textContent='';
+  try{const r=await api('oficinaPuntos',{fid:f.fid});const P=(r.puntos||[]).filter(p=>isFinite(p.lat)&&isFinite(p.lng));
+    if(!mapa&&window.L){mapa=L.map('map');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapa)}
+    if(mapa){if(capa)capa.remove();capa=L.layerGroup().addTo(mapa);
+      if(P.length){const ll=P.map(p=>[p.lat,p.lng]);L.polyline(ll,{color:'#e8251a',weight:4}).addTo(capa);
+        L.circleMarker(ll[0],{radius:8,color:'#fff',weight:2,fillColor:'#e8251a',fillOpacity:1}).bindTooltip('Sube el 1.º pasajero · '+hm(P[0].t)).addTo(capa);
+        if(f.fin)L.circleMarker(ll[ll.length-1],{radius:8,color:'#fff',weight:2,fillColor:'#111',fillOpacity:1}).bindTooltip('Baja el último · '+hm(P[P.length-1].t)).addTo(capa);
+        mapa.fitBounds(L.latLngBounds(ll).pad(0.2))}else mapa.setView([39.47,-0.38],11)}
+    if(P.length>1){const n=Math.min(10,P.length),s=[];for(let i=0;i<n;i++)s.push(P[Math.round(i*(P.length-1)/(n-1))]);
+      const a=document.createElement('a');a.href='https://www.google.com/maps/dir/'+s.map(p=>p.lat+','+p.lng).join('/');a.target='_blank';a.rel='noopener';a.textContent='Abrir el recorrido en Google Maps';$('gm').replaceChildren(a)}
+    $('pts').innerHTML=P.length?'<table><thead><tr><th>Hora</th><th class="num">Ubicación</th><th class="num">Precisión</th></tr></thead><tbody>'+P.map((p,i)=>`<tr><td>${hm(p.t)}${i===0?' · inicio':''}${f.fin&&i===P.length-1?' · fin':''}</td><td class="num">${(+p.lat).toFixed(5)}, ${(+p.lng).toFixed(5)}</td><td class="num">±${esc(p.acc)} m</td></tr>`).join('')+'</tbody></table>':'<p class="note">Este fichaje no tiene puntos GPS.</p>';
+  }catch(e){if(e.message!=='sesion')$('pts').innerHTML='<p class="note">No se han podido cargar los puntos.</p>'}
+}
+
+/* ---- descarga ---- */
+$('csv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const filas=[['Fecha','Nombre','NIE/DNI','Cargo','Ruta','Tramo','Empezó','Terminó','Minutos','Puntos GPS','Estado','Avisos']].concat(filtrados().map(f=>[dma(f.ini),f.nombre,f.nie,f.cargo,f.ruta,f.tramo,hm(f.ini),f.fin?hm(f.fin):'',minutos(f),f.puntos,f.estado,f.avisos]));
+  const blob=new Blob(['﻿'+filas.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fichajes_'+$('fDesde').value+'_'+$('fHasta').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+
+if(token)entrar();
+}
+</script>
+</body>
+</html>
