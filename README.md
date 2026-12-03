@@ -3,7 +3,7 @@
 ## Estado actual (ya montado)
 
 - **Página de las monitoras:** https://soyyduvan.github.io/fichaje-monitoras/
-- **Panel de oficina (solo consulta):** https://soyyduvan.github.io/fichaje-monitoras/oficina.html. El acceso es con el correo de oficina y su contraseña. La contraseña no está escrita en ningún archivo: el programa de Google solo guarda su huella cifrada. Para cambiarla, pide a Claude una huella nueva.
+- **Panel de oficina (solo consulta):** https://soyyduvan.github.io/fichaje-monitoras/oficina.html. El acceso es con el correo de oficina y su contraseña. La contraseña no está escrita en ningún archivo: el programa de Google solo guarda su huella cifrada. Para cambiarla, pide a Claude una huella nueva. Desde el panel también se corrigen fichajes (con motivo) y se saca el resumen mensual.
 - **Hoja de Google:** «Fichaje monitoras», en el Google Drive de la oficina.
 - **Repositorio:** github.com/SoyyDuvan/fichaje-monitoras.
 
@@ -19,6 +19,15 @@ Para cambiar a una monitora de móvil, en la pestaña **Monitoras** de la Hoja b
 - Cerrar sesión en el panel anula la sesión en el servidor.
 - La descarga CSV va protegida contra fórmulas.
 - El repositorio público no contiene ninguna contraseña ni dato personal.
+
+**Registro de jornada (art. 34.9 del Estatuto de los Trabajadores, Real Decreto-ley 8/2019):**
+- **Registro diario con hora de inicio y fin**, hecho por la propia monitora desde su móvil. Cada tramo (ida y regreso) es una fila de **Fichajes**. También se guarda la hora real a la que llegó al servidor («Recibido inicio/fin»).
+- **Se conserva 4 años:** no se borra nada. Las pestañas **Fichajes**, **Puntos GPS** y **Correcciones** están protegidas para que nadie las cambie a mano.
+- **Correcciones con rastro:** se hacen solo desde el panel de oficina (abrir el fichaje → «Corregir este fichaje»), con un motivo obligatorio. Cada cambio queda en **Correcciones**: quién, cuándo, valor anterior, valor nuevo y motivo.
+- **Acceso de las trabajadoras:** cada monitora ve sus registros por meses en «Ver mis registros» y puede imprimirlos o guardarlos en PDF.
+- **Resumen mensual:** en el panel, «Resumen mensual (imprimir / PDF)» saca una hoja por monitora con las horas día a día y el total del mes, con espacio para firmar. Para contratos a tiempo parcial hay que entregarlo con la nómina (art. 12.4.c ET).
+- **Inspección o representantes:** desde el panel se descargan los registros en Excel (CSV) o se imprime el resumen.
+- **Pendiente de la empresa:** documentar cómo se registra la jornada (consultando a los representantes de los trabajadores, si los hay) y revisarlo con la gestoría. El nuevo real decreto de registro digital aún no está en vigor; cuando se publique, habrá que revisar si pide algo más.
 
 Los pasos de abajo explican cómo se montó, por si hay que repetirlo.
 
