@@ -46,6 +46,16 @@ tbody.rows tr{cursor:pointer}tbody.rows tr:hover,tbody.rows tr.sel{background:va
 a{color:inherit}
 [hidden]{display:none!important}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.rap{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.rap button{min-height:36px;padding:6px 12px;font-size:14px}
+details{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}summary{cursor:pointer;font-weight:600}
+details label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);margin:8px 0}
+textarea{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;width:100%}
+.tag.cor{background:#dfe9ff}
+#corr{overflow-x:auto}
+#print{display:none}
+@media print{body>*:not(#print){display:none!important}#print{display:block!important}body{background:#fff;font-size:12px}}
+.hoja{page-break-after:always;padding:10px}.hoja h2{font-size:18px;margin-bottom:6px}.hoja table{border:1px solid #999;margin:10px 0}.hoja th,.hoja td{border:1px solid #bbb;padding:4px 6px;font-size:12px}
+.hoja tfoot td{font-weight:700}.pie{font-size:11px;color:#444}.firmas{display:flex;gap:40px;margin-top:40px}.firmas div{flex:1;border-top:1px solid #333;padding-top:4px;font-size:11px}
 </style>
 </head>
 <body>
@@ -76,6 +86,8 @@ a{color:inherit}
       <label>Estado<select id="fEst"><option value="">Todos</option><option>EN CURSO</option><option>TERMINADO</option></select></label>
       <button class="go" id="act">Actualizar</button>
       <button id="csv">Descargar Excel (CSV)</button>
+      <button id="resumen">Resumen mensual (imprimir / PDF)</button>
+      <div class="rap"><button data-p="hoy">Hoy</button><button data-p="sem">Esta semana</button><button data-p="mes">Este mes</button><button data-p="ano">Este año</button></div>
     </div>
     <p class="note" id="estado" style="margin-bottom:10px"></p>
     <div class="totals" id="tots"></div>
@@ -91,6 +103,7 @@ a{color:inherit}
         <div id="map"></div>
         <p class="note" id="gm" style="margin-top:8px"></p>
         <div class="pts" id="pts"></div>
+        <div id="corr"></div>
       </div>
     </div>
   </div>
@@ -98,11 +111,12 @@ a{color:inherit}
   <div id="pM" hidden>
     <div class="box scroll">
       <table><thead><tr><th>ID</th><th>Nombre</th><th>NIE / DNI</th><th>Cargo</th><th>Activa</th><th>Condiciones aceptadas</th><th>Móvil vinculado</th></tr></thead><tbody id="mRows"></tbody></table>
-      <p class="note" style="margin-top:12px">Para añadir monitoras, cambiar un PIN o <b>desvincular un móvil</b> (cuando una monitora cambia de teléfono), hazlo en la Hoja de Google, pestaña «Monitoras»: para desvincular, borra sus celdas «Móvil vinculado» y «Vinculado el». Este panel es solo de consulta.</p>
+      <p class="note" style="margin-top:12px">Para añadir monitoras, cambiar un PIN o <b>desvincular un móvil</b> (cuando una monitora cambia de teléfono), hazlo en la Hoja de Google, pestaña «Monitoras»: para desvincular, borra sus celdas «Móvil vinculado» y «Vinculado el». Las correcciones de fichajes (por ejemplo, un olvido de «Terminar») se hacen en la pestaña Fichajes: abre el fichaje y pulsa «Corregir este fichaje». Queda anotado quién, cuándo y por qué.</p>
     </div>
   </div>
 </section>
 </div>
+<div id="print"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -139,7 +153,7 @@ function salir(msg){if(token&&!msg){fetch(API_URL,{method:'POST',headers:{'Conte
   if(msg){$('lErr').textContent=msg;$('lErr').hidden=false}}
 $('salir').onclick=()=>salir();
 
-function entrar(){$('vLogin').hidden=true;$('vPanel').hidden=false;$('who').textContent='Sesión de '+nombre+' · solo consulta';
+function entrar(){$('vLogin').hidden=true;$('vPanel').hidden=false;$('who').textContent='Sesión de '+nombre;
   if(!$('fDesde').value){const h=new Date();$('fDesde').value=iso(h);$('fHasta').value=iso(h)}
   cargar();clearInterval(timer);timer=setInterval(cargar,60000)}
 
@@ -168,7 +182,7 @@ function pintar(){
   $('tots').innerHTML=Object.values(porMon).map(p=>`<div class="tot"><span class="note">${esc(p.n)}</span><b>${dur(p.min)}</b><span class="note">${p.t} tramo${p.t===1?'':'s'}${p.run?' · <span class="tag run">en curso</span>':''}</span></div>`).join('')||'';
   $('rows').innerHTML=L.map(f=>`<tr data-id="${esc(f.fid)}" class="${f.fid===sel?'sel':''}"><td class="num">${dma(f.ini)}</td><td>${esc(f.nombre)}</td><td>${esc(f.nie)}</td><td>${esc(f.cargo)}</td><td>${esc(f.ruta)}</td><td>${esc(f.tramo)}</td>
     <td class="num">${hm(f.ini)}</td><td class="num">${f.fin?hm(f.fin):'—'}</td><td class="num">${dur(minutos(f))}</td><td class="num">${f.puntos}</td>
-    <td>${f.estado==='EN CURSO'?'<span class="tag run">en curso</span>':'<span class="tag">terminado</span>'}${f.avisos?` <span class="tag warn">${esc(f.avisos)}</span>`:''}</td></tr>`).join('');
+    <td>${f.estado==='EN CURSO'?'<span class="tag run">en curso</span>':'<span class="tag">terminado</span>'}${f.corregido?' <span class="tag cor">corregido</span>':''}${f.avisos?` <span class="tag warn">${esc(f.avisos)}</span>`:''}</td></tr>`).join('');
   $('vacio').hidden=L.length>0;
   $('rows').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{sel=tr.dataset.id;pintar();detalle()});
   $('mRows').innerHTML=datos.monitoras.map(m=>`<tr><td>${esc(m.id)}</td><td>${esc(m.nombre)}</td><td>${esc(m.nie)}</td><td>${esc(m.cargo)}</td><td>${m.activa?'Sí':'No'}</td><td>${esc(m.aceptado)||'<span class="note">pendiente</span>'}</td><td>${m.vinculado?'Sí, desde '+esc(m.vinculado):'<span class="note">aún no</span>'}</td></tr>`).join('');
@@ -189,8 +203,53 @@ async function detalle(){
     if(P.length>1){const n=Math.min(10,P.length),s=[];for(let i=0;i<n;i++)s.push(P[Math.round(i*(P.length-1)/(n-1))]);
       const a=document.createElement('a');a.href='https://www.google.com/maps/dir/'+s.map(p=>p.lat+','+p.lng).join('/');a.target='_blank';a.rel='noopener';a.textContent='Abrir el recorrido en Google Maps';$('gm').replaceChildren(a)}
     $('pts').innerHTML=P.length?'<table><thead><tr><th>Hora</th><th class="num">Ubicación</th><th class="num">Precisión</th></tr></thead><tbody>'+P.map((p,i)=>`<tr><td>${hm(p.t)}${i===0?' · inicio':''}${f.fin&&i===P.length-1?' · fin':''}</td><td class="num">${(+p.lat).toFixed(5)}, ${(+p.lng).toFixed(5)}</td><td class="num">±${esc(p.acc)} m</td></tr>`).join('')+'</tbody></table>':'<p class="note">Este fichaje no tiene puntos GPS.</p>';
+    pintarCorr(f,r.correcciones||[]);
   }catch(e){if(e.message!=='sesion')$('pts').innerHTML='<p class="note">No se han podido cargar los puntos.</p>'}
 }
+
+/* ---- correcciones (registro de jornada fiable: motivo obligatorio y todo queda anotado) ---- */
+const dtl=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+function pintarCorr(f,corr){
+  $('corr').innerHTML='<h3 style="margin-top:14px">Correcciones</h3>'+(corr.length?'<table><thead><tr><th>Cuándo</th><th>Quién</th><th>Dato</th><th>Antes</th><th>Ahora</th><th>Motivo</th></tr></thead><tbody>'+corr.map(c=>`<tr><td class="num">${dma(c.t)} ${hm(c.t)}</td><td>${esc(c.usuario)}</td><td>${esc(c.dato)}</td><td>${esc(c.antes)}</td><td>${esc(c.despues)}</td><td>${esc(c.motivo)}</td></tr>`).join('')+'</tbody></table>':'<p class="note">Este fichaje no tiene correcciones.</p>')+
+    `<details><summary>Corregir este fichaje</summary><label>Empezó<input type="datetime-local" id="cIni" value="${dtl(f.ini)}"></label><label>Terminó${f.fin?'':' (está sin terminar)'}<input type="datetime-local" id="cFin" value="${f.fin?dtl(f.fin):''}"></label><label>Motivo (obligatorio)<textarea id="cMot" rows="2" maxlength="300" placeholder="Ej.: olvidó pulsar Terminar; avisó por teléfono a las 9:10"></textarea></label><div class="msg" id="cErr" hidden></div><button class="go" id="cOk">Guardar corrección</button></details>`;
+  $('cOk').onclick=async()=>{const b=$('cOk'),e=$('cErr');e.hidden=true;
+    const ni=$('cIni').value?new Date($('cIni').value).getTime():null,nf=$('cFin').value?new Date($('cFin').value).getTime():null;
+    const datos={fid:f.fid,motivo:$('cMot').value};
+    if(ni&&Math.floor(ni/60000)!==Math.floor(f.ini/60000))datos.ini=ni;
+    if(nf&&(!f.fin||Math.floor(nf/60000)!==Math.floor(f.fin/60000)))datos.fin=nf;
+    if(!datos.ini&&!datos.fin){e.textContent='No has cambiado ninguna hora.';e.hidden=false;return}
+    b.disabled=true;b.textContent='Guardando…';
+    try{const r=await api('oficinaCorregir',datos);if(r.ok){await cargar();await detalle();$('estado').textContent='Corrección guardada y anotada en «Correcciones».'}else{e.textContent=r.error||'No se ha podido guardar.';e.hidden=false}}
+    catch(err){if(err.message!=='sesion'){e.textContent='Sin conexión. Inténtalo de nuevo.';e.hidden=false}}
+    b.disabled=false;b.textContent='Guardar corrección'};
+}
+
+/* ---- periodos rápidos ---- */
+document.querySelectorAll('.rap button').forEach(b=>b.onclick=()=>{const h=new Date();let d0=new Date(h),d1=new Date(h);
+  if(b.dataset.p==='sem'){const dia=(h.getDay()+6)%7;d0=new Date(h.getFullYear(),h.getMonth(),h.getDate()-dia);d1=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+6)}
+  if(b.dataset.p==='mes'){d0=new Date(h.getFullYear(),h.getMonth(),1);d1=new Date(h.getFullYear(),h.getMonth()+1,0)}
+  if(b.dataset.p==='ano'){d0=new Date(h.getFullYear(),0,1);d1=new Date(h.getFullYear(),11,31)}
+  $('fDesde').value=iso(d0);$('fHasta').value=iso(d1);cargar()});
+
+/* ---- resumen mensual para entregar con la nómina (art. 12.4.c ET) ---- */
+$('resumen').onclick=async()=>{
+  const d=local($('fDesde').value),d0=new Date(d.getFullYear(),d.getMonth(),1),d1=new Date(d.getFullYear(),d.getMonth()+1,1);
+  $('estado').textContent='Preparando el resumen de '+d0.toLocaleDateString('es-ES',{month:'long',year:'numeric'})+'…';
+  let r;try{r=await api('oficinaDatos',{desde:d0.getTime(),hasta:d1.getTime()})}catch(e){if(e.message!=='sesion')$('estado').textContent='Sin conexión.';return}
+  if(!r.ok){$('estado').textContent=r.error;return}
+  const ms=$('fMon').value,mes=d0.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  const mons=r.monitoras.filter(m=>ms?m.id===ms:r.fichajes.some(f=>f.mon===m.id));
+  if(!mons.length){$('estado').textContent='No hay fichajes en '+mes+' para hacer el resumen.';return}
+  const hojas=mons.map(m=>{const L=r.fichajes.filter(f=>f.mon===m.id).sort((a,b)=>a.ini-b.ini),dias={};
+    L.forEach(f=>{const k=dma(f.ini);(dias[k]=dias[k]||[]).push(f)});
+    const mf=f=>f.estado==='TERMINADO'&&f.min!=null?f.min:0,tot=L.reduce((s,f)=>s+mf(f),0),corr=L.filter(f=>f.corregido).length,abiertos=L.filter(f=>f.estado!=='TERMINADO').length;
+    const filas=Object.keys(dias).map(k=>{const fs=dias[k];return `<tr><td>${k}</td><td>${fs.map(f=>`${esc(f.tramo)} ${hm(f.ini)}–${f.fin?hm(f.fin):'sin terminar'}${f.corregido?' (corregido)':''}`).join('<br>')}</td><td class="num">${dur(fs.reduce((s,f)=>s+mf(f),0))}</td></tr>`}).join('')||'<tr><td colspan="3">Sin fichajes este mes.</td></tr>';
+    return `<section class="hoja"><h2>Registro de jornada · resumen mensual</h2><p>Empresa: <b>Autocares Alegre S.L.</b><br>Trabajadora: <b>${esc(m.nombre)}</b> · NIE/DNI: ${esc(m.nie)} · ${esc(m.cargo)}<br>Mes: <b>${esc(mes)}</b></p>
+      <table><thead><tr><th>Día</th><th>Tramos (inicio – fin)</th><th class="num">Horas del día</th></tr></thead><tbody>${filas}</tbody><tfoot><tr><td colspan="2">Total del mes</td><td class="num">${dur(tot)}</td></tr></tfoot></table>
+      <p class="pie">Registro diario de jornada (art. 34.9 del Estatuto de los Trabajadores; art. 12.4.c para contratos a tiempo parcial). Cada tramo empieza cuando sube el primer pasajero y termina cuando baja el último. Los registros se conservan 4 años.${corr?' Tramos corregidos por la oficina: '+corr+' (detalle en «Correcciones»).':''}${abiertos?' Hay '+abiertos+' tramo(s) sin terminar que no suman horas: corrígelos antes de entregar.':''} Generado el ${dma(Date.now())} a las ${hm(Date.now())}.</p>
+      <div class="firmas"><div>Firma de la empresa</div><div>Recibí: la trabajadora</div></div></section>`});
+  $('print').innerHTML=hojas.join('');$('estado').textContent='Resumen listo: en la ventana de imprimir elige «Guardar como PDF» si lo quieres en archivo.';
+  setTimeout(()=>{try{window.print()}catch(e){}},300)};
 
 /* ---- descarga ---- */
 $('csv').onclick=()=>{const q=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
